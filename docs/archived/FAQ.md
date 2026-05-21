@@ -42,7 +42,7 @@ No. The implementation uses CAS guards; concurrent access throws `InvalidOperati
 True async adds a minimal Task state-machine overhead. When working entirely in-memory, stick with sync for best results.
 
 ## Are dictionaries supported?
-Not yet. The planned roadmap is outlined in [docs/Advanced.md](Advanced.md).
+Not yet. The planned roadmap is outlined in [Advanced.md](Advanced.md).
 
 ## Is multi-threaded compression (`nbWorkers`) supported?
 Currently no. Future iterations may expose it via a parameter-setting API.
@@ -54,14 +54,9 @@ As a rule of thumb: `original length + original length / 20 + 512` bytes.
 Encoder, decoder, and stream instances release native handles in `Dispose`. Finalizers (if added) or process shutdown also clean up, but you should dispose explicitly.
 
 ## How do I publish new NuGet packages?
+Use the release playbook in [../PublishWorkflow.md](../PublishWorkflow.md).
+
+Short version:
 1. Update `ZstandardPackageVersion` in `Directory.Build.props`.
-2. Trigger GitHub Actions workflow **Publish System.IO.Compression.Zstandard Packages** with `workflow_dispatch`.
-3. The workflow pre-checks whether `v<PackageVersion>` already exists:
-   - If tag exists, publishing and release creation are skipped.
-   - If tag does not exist, it proceeds.
-4. Publish flow order:
-   - Publish packages to GitHub Packages.
-   - Run compatibility validation on `linux-x64`, `osx-arm64`, and `win-x64`.
-   - Publish packages to NuGet.org.
-   - Create Git tag and GitHub Release after publish succeeds.
-5. Verify packages on NuGet.org and the generated release on GitHub.
+2. Trigger workflow **Publish System.IO.Compression.Zstandard Packages** (`workflow_dispatch`).
+3. If `v<PackageVersion>` exists, workflow skips publish; otherwise it publishes to GitHub Packages, runs compatibility validation, publishes to NuGet, then creates tag and GitHub Release.

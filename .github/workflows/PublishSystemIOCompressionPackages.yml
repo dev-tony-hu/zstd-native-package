@@ -189,6 +189,8 @@ jobs:
         shell: bash
         run: |
           dotnet restore tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --source "https://api.nuget.org/v3/index.json" \
             -p:RuntimeIdentifier=${{ matrix.rid }} \
             -p:BackportPackageVersion=${{ needs.precheck-version.outputs.package_version }}
 

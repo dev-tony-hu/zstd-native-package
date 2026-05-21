@@ -35,6 +35,7 @@ With:
 - The workflow checks whether tag `v<PackageVersion>` already exists:
 	- If the tag exists, publish/release steps are skipped.
 	- If the tag does not exist, the workflow publishes to GitHub Packages, runs compatibility validation, publishes to NuGet, then creates tag and GitHub Release.
+- Full operator guide: `docs/PublishWorkflow.md`.
 
 ### API mapping
 
@@ -71,4 +72,4 @@ With:
 
 ## Legacy documentation
 
-Legacy `ZstdDotnet` package details and historical usage notes were moved to `README.legacy.md`.
+Legacy `ZstdDotnet` package details and historical usage notes were moved to `docs/archived/README.legacy.md`.

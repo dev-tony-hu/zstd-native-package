@@ -257,7 +257,7 @@ await using (var decoder = new ZstdStream(stream, CompressionMode.Decompress, le
 - Sync: `Write(ReadOnlySpan<byte>)`, `Read(Span<byte>)`
 - Async: `WriteAsync(ReadOnlyMemory<byte>, CancellationToken)`, `ReadAsync(Memory<byte>, CancellationToken)`
 
-See [docs/LowLevel.md](docs/LowLevel.md) for incrementally streaming the low-level encoder/decoder, and [docs/Advanced.md](docs/Advanced.md) for advanced tuning guidance.
+See [LowLevel.md](LowLevel.md) for incrementally streaming the low-level encoder/decoder, and [Advanced.md](Advanced.md) for advanced tuning guidance.
 
 ## API at a glance
 
@@ -424,11 +424,11 @@ Find results under `BenchmarkDotNet.Artifacts/results/`. Use `--job Dry` for a q
 
 ## Additional documentation
 
-- [docs/LowLevel.md](docs/LowLevel.md): Low-level encoder/decoder and static helper examples
-- [docs/Advanced.md](docs/Advanced.md): Advanced parameters, dictionary roadmap, tuning hints
-- [docs/FAQ.md](docs/FAQ.md): Frequently asked questions
-- [docs/Benchmark.md](docs/Benchmark.md): Extended benchmarking guide
-- [docs/TestMatrix.md](docs/TestMatrix.md): Test trait reference
+- [LowLevel.md](LowLevel.md): Low-level encoder/decoder and static helper examples
+- [Advanced.md](Advanced.md): Advanced parameters, dictionary roadmap, tuning hints
+- [FAQ.md](FAQ.md): Frequently asked questions
+- [Benchmark.md](Benchmark.md): Extended benchmarking guide
+- [TestMatrix.md](TestMatrix.md): Test trait reference
 
 ## License
 
