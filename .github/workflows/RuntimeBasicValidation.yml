@@ -26,8 +26,6 @@ jobs:
         include:
           - rid: linux-x64
             os: ubuntu-latest
-          - rid: osx-x64
-            os: macos-13
           - rid: osx-arm64
             os: macos-14
           - rid: win-x64
