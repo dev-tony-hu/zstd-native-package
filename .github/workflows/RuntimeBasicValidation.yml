@@ -1,0 +1,57 @@
+name: Runtime Basic Validation
+
+on:
+  push:
+    branches:
+      - "**"
+    tags-ignore:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+  DOTNET_NOLOGO: 1
+  CONFIGURATION: Release
+
+jobs:
+  runtime-basic-validation:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: osx-x64
+            os: macos-13
+          - rid: osx-arm64
+            os: macos-14
+          - rid: win-x64
+            os: windows-latest
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore PackageCompatibility.Validation (${{ matrix.rid }})
+        run: |
+          dotnet restore tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
+            -p:RuntimeIdentifier=${{ matrix.rid }}
+
+      - name: Run basic compatibility tests (${{ matrix.rid }})
+        run: |
+          dotnet test tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
+            --configuration ${{ env.CONFIGURATION }} \
+            --no-restore \
+            -p:RuntimeIdentifier=${{ matrix.rid }}

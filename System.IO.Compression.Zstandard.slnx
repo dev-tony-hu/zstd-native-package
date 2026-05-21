@@ -4,5 +4,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/System.IO.Compression.Zstandard.Tests/System.IO.Compression.Zstandard.Tests.csproj" />
+    <Project Path="tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj" />
   </Folder>
 </Solution>
