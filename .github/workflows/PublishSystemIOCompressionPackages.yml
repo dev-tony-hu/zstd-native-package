@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -22,8 +23,10 @@ env:
   DOTNET_VERSION: 11.0.x
 
 jobs:
-  publish:
+  publish-github-packages:
     runs-on: ubuntu-latest
+    outputs:
+      package_version: ${{ steps.versioning.outputs.package_version }}
 
     steps:
       - name: Checkout repository
@@ -119,6 +122,108 @@ jobs:
       - name: Pack System.IO.Compression.Zstandard.Backporting
         run: dotnet pack src/System.IO.Compression.Zstandard.Backporting/System.IO.Compression.Zstandard.Backporting.csproj --configuration ${{ env.CONFIGURATION }} -o nupkgs
 
+      - name: Push packages to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          shopt -s nullglob
+          for pkg in nupkgs/*.nupkg; do
+            echo "Pushing ${pkg} to GitHub Packages"
+
+            set +e
+            push_output=$(dotnet nuget push "${pkg}" -s "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" -k "${GITHUB_TOKEN}" --skip-duplicate 2>&1)
+            push_exit=$?
+            set -e
+
+            echo "${push_output}"
+
+            if [[ ${push_exit} -eq 0 ]]; then
+              continue
+            fi
+
+            if echo "${push_output}" | grep -Eiq "already exists|conflict|409"; then
+              echo "Package already published, continuing: ${pkg}"
+              continue
+            fi
+
+            echo "Failed to push package to GitHub Packages: ${pkg}" >&2
+            exit 1
+          done
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-io-compression-zstandard-nupkgs
+          path: nupkgs/*.nupkg
+
+  compatibility-validation:
+    needs: publish-github-packages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: osx-x64
+            os: macos-13
+          - rid: osx-arm64
+            os: macos-14
+          - rid: win-x64
+            os: windows-latest
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Add GitHub Packages source
+        shell: bash
+        run: |
+          dotnet nuget remove source github || true
+          dotnet nuget add source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --name github \
+            --username "${{ github.actor }}" \
+            --password "${{ secrets.GITHUB_TOKEN }}" \
+            --store-password-in-clear-text
+
+      - name: Restore compatibility tests (${{ matrix.rid }})
+        shell: bash
+        run: |
+          dotnet restore tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
+            -p:RuntimeIdentifier=${{ matrix.rid }} \
+            -p:BackportPackageVersion=${{ needs.publish-github-packages.outputs.package_version }}
+
+      - name: Run compatibility tests (${{ matrix.rid }})
+        shell: bash
+        run: |
+          dotnet test tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
+            --configuration ${{ env.CONFIGURATION }} \
+            --no-restore \
+            -p:RuntimeIdentifier=${{ matrix.rid }} \
+            -p:BackportPackageVersion=${{ needs.publish-github-packages.outputs.package_version }}
+
+  publish-nuget:
+    needs:
+      - publish-github-packages
+      - compatibility-validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: system-io-compression-zstandard-nupkgs
+          path: nupkgs
+
       - name: Push packages to NuGet
         env:
           NUGET_KEY: ${{ secrets.NUGET_DEPLOY_KEY }}
@@ -156,8 +261,3 @@ jobs:
             exit 1
           done
 
-      - name: Upload package artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: system-io-compression-zstandard-nupkgs
-          path: nupkgs/*.nupkg
