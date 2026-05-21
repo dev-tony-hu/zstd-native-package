@@ -54,8 +54,14 @@ As a rule of thumb: `original length + original length / 20 + 512` bytes.
 Encoder, decoder, and stream instances release native handles in `Dispose`. Finalizers (if added) or process shutdown also clean up, but you should dispose explicitly.
 
 ## How do I publish new NuGet packages?
-1. Update `<PackageVersion>` in `src/ZstdDotnet/ZstdDotnet.csproj` and `src/ZstdDotnet.NativeAssets/ZstdDotnet.NativeAssets.csproj` (managed version must be four-part, e.g., `1.5.7.0`).
-2. Trigger GitHub Actions:
-   - **Publish ZstdDotnet Package** reads the managed csproj version and pushes to NuGet.
-   - **Build Native Package** (when the native library changes) builds/extracts artifacts and publishes `ZstdDotnet.NativeAssets`.
-3. Verify the published packages and dependencies on NuGet.org.
+1. Update `ZstandardPackageVersion` in `Directory.Build.props`.
+2. Trigger GitHub Actions workflow **Publish System.IO.Compression.Zstandard Packages** with `workflow_dispatch`.
+3. The workflow pre-checks whether `v<PackageVersion>` already exists:
+   - If tag exists, publishing and release creation are skipped.
+   - If tag does not exist, it proceeds.
+4. Publish flow order:
+   - Publish packages to GitHub Packages.
+   - Run compatibility validation on `linux-x64`, `osx-arm64`, and `win-x64`.
+   - Publish packages to NuGet.org.
+   - Create Git tag and GitHub Release after publish succeeds.
+5. Verify packages on NuGet.org and the generated release on GitHub.

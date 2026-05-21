@@ -3,7 +3,7 @@
 This repository now recommends a single package reference for application projects:
 
 ```xml
-<PackageReference Include="SystemIOCompression.Zstandard.Backporting" Version="11.0.1" />
+<PackageReference Include="SystemIOCompression.Zstandard.Backporting" Version="11.0.4" />
 ```
 
 ## Package strategy
@@ -19,14 +19,22 @@ This repository now recommends a single package reference for application projec
 Replace:
 
 ```xml
-<PackageReference Include="ZstdDotnet" Version="1.5.7.1" />
+<PackageReference Include="ZstdDotnet" Version="1.5.7.2" />
 ```
 
 With:
 
 ```xml
-<PackageReference Include="SystemIOCompression.Zstandard.Backporting" Version="11.0.1" />
+<PackageReference Include="SystemIOCompression.Zstandard.Backporting" Version="11.0.4" />
 ```
+
+## Versioning and release
+
+- Package version is centralized in `Directory.Build.props` via `ZstandardPackageVersion`.
+- Publishing is performed by the GitHub Actions workflow `Publish System.IO.Compression.Zstandard Packages`.
+- The workflow checks whether tag `v<PackageVersion>` already exists:
+	- If the tag exists, publish/release steps are skipped.
+	- If the tag does not exist, the workflow publishes to GitHub Packages, runs compatibility validation, publishes to NuGet, then creates tag and GitHub Release.
 
 ### API mapping
 

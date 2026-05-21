@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" Version="0.14.0" />
-    <PackageReference Include="SystemIOCompression.Zstandard.Backporting" Version="11.0.1" />
+    <PackageReference Include="SystemIOCompression.Zstandard.Backporting" Version="$(ZstandardPackageVersion)" />
     <PackageReference Include="ZstdDotnet" Version="1.5.7.2" />
   </ItemGroup>
 
