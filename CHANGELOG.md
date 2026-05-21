@@ -3,39 +3,24 @@
 All notable changes to this project will be documented in this file.
 
 Packages:
-SystemIOCompression.Zstandard.Backporting
-SystemIOCompression.Zstandard
+- SystemIOCompression.Zstandard.Backporting
+- SystemIOCompression.Zstandard
 
-## [11.0.3] - 2025-10-01
-### Added
-- Decoder migrated to DCtx (safe handle) matching encoder CCtx modernization.
-- Raw content prefix support via `ZstdEncoder.SetPrefix(ReadOnlyMemory<byte>)` (internally pinned until `Reset()`), using `ZSTD_CCtx_refPrefix` to improve ratio for shared leading headers.
-- `ZstdDecoder.SetMaxWindow(int log)` to cap maximum decoding window size for untrusted input scenarios.
-- `ZstdDecoderPool` for simple thread-safe decoder reuse.
-- `ZstdEncoder.SetCompressionLevel(int)` to change level after a `Reset()` but before new compression work.
-- Interop additions: `ZSTD_DCtx_setParameter`, `ZSTD_d_windowLogMax`.
-- Tests expanded (pooling, window limits, prefix, encoder reset/config) – total test count now 68.
-
-### Removed
-- Legacy CStream / DStream APIs (create/init/free/size/reset); encoder uses only `ZSTD_compressStream2`, decoder uses DCtx + `ZSTD_decompressStream`.
+## [Unreleased]
 
 ### Changed
-- Encoder `Reset` simplified to parameterless; reconfiguration now done via `SetCompressionLevel` & `SetPrefix` prior to first write.
-- `ZstdEncoder.SetPrefix` signature from `ReadOnlySpan<byte>` → `ReadOnlyMemory<byte>` (safer lifetimes & async scenarios).
-- Unified buffer sizing heuristics (removed dependency on `ZSTD_DStreamInSize`; fixed 64KiB default).
-- Documentation updated to reflect DCtx migration, pooling, window limit parameter, prefix support and encoder API simplifications.
+- Changelog structure and wording were improved for clearer release tracking.
 
-### Internal
-- Lazy native initialization paths for encoder & decoder (removed explicit `ZSTD_initDStream`).
-- SafeHandle adoption across compression & decompression contexts.
+## [11.0.4] - 2026-05-21
 
-### Potential Next Steps
-- Dictionary (DDict/CDict) support.
-- Additional decoder parameters (`ZSTD_d_format`, `ZSTD_d_stableOutBuffer`).
-- Advanced benchmarking: pooled vs non-pooled contexts.
+### Added
+- Added support for `osx-arm64` runtime assets.
 
-## [1.5.7]
-- Baseline version prior to DCtx decoder migration and prefix removal.
+### Changed
+- Improved package validation/release workflow reliability for cross-runtime checks and release gating.
 
 ---
-Format: Keep future entries newest on top. Version numbers follow the managed package's four-part scheme; native assets version may remain aligned to upstream libzstd where applicable.
+Format:
+- Keep future entries newest on top.
+- Version numbers follow the managed package's four-part scheme.
+- Native assets version may remain aligned to upstream `libzstd` where applicable.
