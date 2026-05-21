@@ -45,11 +45,13 @@ jobs:
           dotnet-version: 11.0.x
 
       - name: Restore PackageCompatibility.Validation (${{ matrix.rid }})
+        shell: bash
         run: |
           dotnet restore tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
             -p:RuntimeIdentifier=${{ matrix.rid }}
 
       - name: Run basic compatibility tests (${{ matrix.rid }})
+        shell: bash
         run: |
           dotnet test tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
             --configuration ${{ env.CONFIGURATION }} \
