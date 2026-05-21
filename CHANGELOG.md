@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.5.7.1] - 2025-10-01
+Packages:
+SystemIOCompression.Zstandard.Backporting
+SystemIOCompression.Zstandard
+
+## [11.0.3] - 2025-10-01
 ### Added
 - Decoder migrated to DCtx (safe handle) matching encoder CCtx modernization.
 - Raw content prefix support via `ZstdEncoder.SetPrefix(ReadOnlyMemory<byte>)` (internally pinned until `Reset()`), using `ZSTD_CCtx_refPrefix` to improve ratio for shared leading headers.

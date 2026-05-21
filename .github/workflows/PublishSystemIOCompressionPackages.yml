@@ -1,9 +1,6 @@
 name: Publish System.IO.Compression.Zstandard Packages
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       skip-tests:
@@ -12,7 +9,7 @@ on:
         default: "false"
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 env:
@@ -23,10 +20,12 @@ env:
   DOTNET_VERSION: 11.0.x
 
 jobs:
-  publish-github-packages:
+  precheck-version:
     runs-on: ubuntu-latest
     outputs:
       package_version: ${{ steps.versioning.outputs.package_version }}
+      version_tag: ${{ steps.versioning.outputs.version_tag }}
+      should_publish: ${{ steps.versioning.outputs.should_publish }}
 
     steps:
       - name: Checkout repository
@@ -39,10 +38,7 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Install XMLStarlet
-        run: sudo apt-get update && sudo apt-get install -y xmlstarlet
-
-      - name: Resolve and validate versions
+      - name: Resolve version and check release tag
         id: versioning
         shell: bash
         run: |
@@ -51,8 +47,8 @@ jobs:
           zstd_csproj="src/System.IO.Compression.Zstandard/System.IO.Compression.Zstandard.csproj"
           backport_csproj="src/System.IO.Compression.Zstandard.Backporting/System.IO.Compression.Zstandard.Backporting.csproj"
 
-          zstd_version=$(xmlstarlet sel -t -v "/Project/PropertyGroup/PackageVersion" "${zstd_csproj}" | tr -d '\r\n')
-          backport_version=$(xmlstarlet sel -t -v "/Project/PropertyGroup/PackageVersion" "${backport_csproj}" | tr -d '\r\n')
+          zstd_version=$(dotnet msbuild "${zstd_csproj}" -nologo -getProperty:PackageVersion | awk 'NF{last=$0} END{print last}' | tr -d '\r\n')
+          backport_version=$(dotnet msbuild "${backport_csproj}" -nologo -getProperty:PackageVersion | awk 'NF{last=$0} END{print last}' | tr -d '\r\n')
 
           if [[ -z "${zstd_version}" || -z "${backport_version}" ]]; then
             echo "Failed to resolve required version values from csproj files" >&2
@@ -67,45 +63,38 @@ jobs:
             exit 1
           fi
 
+          version_tag="v${zstd_version}"
+          should_publish="true"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${version_tag}" >/dev/null 2>&1; then
+            should_publish="false"
+            echo "Tag ${version_tag} already exists. Skip package publish and release creation."
+          else
+            echo "Tag ${version_tag} does not exist. Continue publish flow."
+          fi
+
           echo "Resolved package version: ${zstd_version}"
           echo "package_version=${zstd_version}" >> "$GITHUB_OUTPUT"
+          echo "version_tag=${version_tag}" >> "$GITHUB_OUTPUT"
+          echo "should_publish=${should_publish}" >> "$GITHUB_OUTPUT"
 
-      - name: Validate tag matches package version
-        if: ${{ github.event_name == 'push' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag_name="${GITHUB_REF_NAME}"
-          expected_version="${{ steps.versioning.outputs.package_version }}"
-          normalized_tag="${tag_name#v}"
+  publish-github-packages:
+    needs: precheck-version
+    if: ${{ needs.precheck-version.outputs.should_publish == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      package_version: ${{ needs.precheck-version.outputs.package_version }}
 
-          if [[ "${normalized_tag}" != "${expected_version}" ]]; then
-            echo "Tag/version mismatch:" >&2
-            echo "  tag=${tag_name}" >&2
-            echo "  expected=v${expected_version}" >&2
-            echo "Please tag using v<PackageVersion> (for example: v${expected_version})." >&2
-            exit 1
-          fi
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Validate tag commit is on default branch
-        if: ${{ github.event_name == 'push' }}
-        shell: bash
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${DEFAULT_BRANCH}" ]]; then
-            echo "Cannot resolve repository default branch from event payload." >&2
-            exit 1
-          fi
-
-          git fetch origin "${DEFAULT_BRANCH}" --depth=1
-
-          if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}"; then
-            echo "Tag commit is not reachable from origin/${DEFAULT_BRANCH}." >&2
-            echo "Please create release tags from commits that are already in ${DEFAULT_BRANCH}." >&2
-            exit 1
-          fi
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Restore
         run: |
@@ -160,7 +149,10 @@ jobs:
           path: nupkgs/*.nupkg
 
   compatibility-validation:
-    needs: publish-github-packages
+    needs:
+      - precheck-version
+      - publish-github-packages
+    if: ${{ needs.precheck-version.outputs.should_publish == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -198,7 +190,7 @@ jobs:
         run: |
           dotnet restore tests/PackageCompatibility.Validation/PackageCompatibility.Validation.csproj \
             -p:RuntimeIdentifier=${{ matrix.rid }} \
-            -p:BackportPackageVersion=${{ needs.publish-github-packages.outputs.package_version }}
+            -p:BackportPackageVersion=${{ needs.precheck-version.outputs.package_version }}
 
       - name: Run compatibility tests (${{ matrix.rid }})
         shell: bash
@@ -207,12 +199,14 @@ jobs:
             --configuration ${{ env.CONFIGURATION }} \
             --no-restore \
             -p:RuntimeIdentifier=${{ matrix.rid }} \
-            -p:BackportPackageVersion=${{ needs.publish-github-packages.outputs.package_version }}
+            -p:BackportPackageVersion=${{ needs.precheck-version.outputs.package_version }}
 
   publish-nuget:
     needs:
+      - precheck-version
       - publish-github-packages
       - compatibility-validation
+    if: ${{ needs.precheck-version.outputs.should_publish == 'true' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -258,4 +252,48 @@ jobs:
             echo "Failed to push package: ${pkg}" >&2
             exit 1
           done
+
+  create-tag-and-release:
+    needs:
+      - precheck-version
+      - publish-nuget
+    if: ${{ needs.precheck-version.outputs.should_publish == 'true' && needs.publish-nuget.result == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create and push release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_name="${{ needs.precheck-version.outputs.version_tag }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag_name}" >/dev/null 2>&1; then
+            echo "Tag already exists, skip create: ${tag_name}"
+            exit 0
+          fi
+
+          git tag -a "${tag_name}" -m "Release ${tag_name}" "${GITHUB_SHA}"
+          git push origin "${tag_name}"
+
+      - name: Download package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: system-io-compression-zstandard-nupkgs
+          path: nupkgs
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.precheck-version.outputs.version_tag }}
+          name: ${{ needs.precheck-version.outputs.version_tag }}
+          generate_release_notes: true
+          files: nupkgs/*.nupkg
 

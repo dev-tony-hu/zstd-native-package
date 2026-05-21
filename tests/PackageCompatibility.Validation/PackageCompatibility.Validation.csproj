@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <BackportPackageVersion>11.0.3</BackportPackageVersion>
+    <BackportPackageVersion Condition="'$(BackportPackageVersion)' == ''">$(ZstandardPackageVersion)</BackportPackageVersion>
     <LegacyZstdDotnetVersion>1.5.7.2</LegacyZstdDotnetVersion>
   </PropertyGroup>
 
